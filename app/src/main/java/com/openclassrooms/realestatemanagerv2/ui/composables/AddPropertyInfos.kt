@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -90,6 +91,7 @@ fun AddPropertyInfos(
         onTextChange = onAddressChange,
         supportingText = { Text(text = addressError, color = Color.Red) },
         modifier = Modifier
+            .widthIn(max = 480.dp)
             .fillMaxWidth()
             .padding(8.dp)
     )

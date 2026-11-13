@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -53,6 +55,7 @@ fun DetailsMediaContent(
     onPhotoClicked: (Int) -> Unit,
     onVideoDeleted: (Media) -> Unit,
     onVideoClicked: (String) -> Unit,
+    mediaHeight: Dp = 128.dp,
     context: Context
 ) {
 
@@ -69,8 +72,8 @@ fun DetailsMediaContent(
         ) { index, photo ->
             Box(
                 modifier = Modifier
-                    .height(128.dp)
-                    .width(96.dp)
+                    .height(mediaHeight)
+                    .aspectRatio(3f / 4f, matchHeightConstraintsFirst = true)
                     .padding(8.dp)
                     .then(
                         if (!isInEditMode) {
@@ -126,7 +129,7 @@ fun DetailsMediaContent(
                 ) {
                     Text(
                         photo.description,
-                        fontSize = 10.sp,
+                        fontSize = (mediaHeight.value * 0.08f).sp,
                         color = Color.White,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(4.dp)
@@ -144,8 +147,8 @@ fun DetailsMediaContent(
                 ) { _, video ->
                 Box(
                     modifier = Modifier
-                        .height(128.dp)
-                        .width(96.dp)
+                        .height(mediaHeight)
+                        .aspectRatio(3f / 4f, matchHeightConstraintsFirst = true)
                         .padding(8.dp)
                         .background(Color.Black)
                         .clickable { onVideoClicked(video.mediaUrl) }
@@ -157,6 +160,7 @@ fun DetailsMediaContent(
                         modifier = Modifier
                             .background(Color.White, CircleShape)
                             .align(Alignment.Center)
+                            .size((mediaHeight.value * 0.2f).dp)
                     )
 
                     if(isInEditMode) {

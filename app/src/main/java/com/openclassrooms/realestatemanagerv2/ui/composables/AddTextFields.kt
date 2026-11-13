@@ -75,7 +75,7 @@ fun AddTextFields(
         modifier = Modifier.padding(top = 8.dp, start = 8.dp, end = 8.dp)
     )
 
-    Row {
+    Row(modifier = Modifier.widthIn(max = 480.dp)) {
 
         CustomTextField(
             label = { Text(text = stringResource(id = R.string.type)) },
@@ -113,7 +113,7 @@ fun AddTextFields(
         modifier = Modifier.padding(top = 8.dp, start = 8.dp, end = 8.dp)
     )
 
-    Row {
+    Row(modifier = Modifier.widthIn(max = 480.dp)) {
         CustomTextField(
             label = { Text(text = stringResource(id = R.string.area)) },
             placeHolder = {
@@ -157,7 +157,7 @@ fun AddTextFields(
 
 
 @OptIn(ExperimentalMaterial3Api::class)
-@ResponsiveWidths
+@ResponsiveDevices
 @Composable
 fun AddTextFieldsPreview() {
     Column(modifier = Modifier.padding(4.dp)) {

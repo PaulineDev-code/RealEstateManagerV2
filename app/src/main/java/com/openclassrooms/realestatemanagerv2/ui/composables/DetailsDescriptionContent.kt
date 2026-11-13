@@ -27,7 +27,7 @@ fun DetailsDescriptionContent(description: String, modifier: Modifier = Modifier
     }
 }
 
-@ResponsiveWidths
+@ResponsiveDevices
 @Composable
 fun DetailsDescriptionContentPreview() {
     Column(modifier = Modifier.padding(8.dp)) {

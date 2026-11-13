@@ -1,8 +1,11 @@
 package com.openclassrooms.realestatemanagerv2.ui.composables
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +23,7 @@ import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertyStatus
 import com.openclassrooms.realestatemanagerv2.domain.model.Video
 
+@Suppress("UnusedBoxWithConstraintsScope")
 @Composable
 fun DetailsContent(
     property: Property,
@@ -35,57 +39,66 @@ fun DetailsContent(
     currentVideoUrl: String
 ) {
     val context = LocalContext.current
-    // Display property details
-    Column(
+
+    BoxWithConstraints(
         modifier = Modifier
+            .fillMaxSize()
             .padding(innerPadding)
-            .background(MaterialTheme.colorScheme.background)
-            .padding(8.dp)
-            .verticalScroll(rememberScrollState())
     ) {
-        DetailsMediaContent(
-            photoList = property.media.filterIsInstance<Photo>(),
-            videoList = property.media.filterIsInstance<Video>(),
-            context = context,
-            onPhotoDeleted = {},
-            onPhotoClicked = onPhotoClicked,
-            onVideoDeleted = {},
-            onVideoClicked = onVideoClicked
-        )
-        DetailsDescriptionContent(
-            description = property.description,
+        val mediaHeight = (maxHeight / 4f)
+            .coerceIn(128.dp, 256.dp)
+        // Display property details
+        Column(
             modifier = Modifier
-                .padding(4.dp)
-                .widthIn(max = 480.dp)
-        )
-        DetailsInformationsContent(property)
-        StaticMapView(
-            latitude = property.latitude,
-            longitude = property.longitude,
-            apiKey = BuildConfig.MAPS_API_KEY,
-        )
-    }
+                .background(MaterialTheme.colorScheme.background)
+                .padding(8.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            DetailsMediaContent(
+                photoList = property.media.filterIsInstance<Photo>(),
+                videoList = property.media.filterIsInstance<Video>(),
+                context = context,
+                onPhotoDeleted = {},
+                onPhotoClicked = onPhotoClicked,
+                onVideoDeleted = {},
+                onVideoClicked = onVideoClicked,
+                mediaHeight = mediaHeight
+            )
+            DetailsDescriptionContent(
+                description = property.description,
+                modifier = Modifier
+                    .padding(4.dp)
+                    .widthIn(max = 480.dp)
+            )
+            DetailsInformationsContent(property)
+            StaticMapView(
+                latitude = property.latitude,
+                longitude = property.longitude,
+                apiKey = BuildConfig.MAPS_API_KEY,
+            )
+        }
 
 
-    if (isVideoDisplayed && currentVideoUrl.isNotBlank()) {
-        VideoPlayer(
-            videoUri = currentVideoUrl,
-            context = context.applicationContext,
-            onClose = onVideoPlayerClosed
-        )
-    }
-    if (isPhotoViewerDisplayed) {
-        PhotoViewer(
-            photos = property.media.filterIsInstance<Photo>(),
-            selectedPhotoIndex = selectedPhotoIndex,
-            onPhotoIndexChanged = onPhotoIndexChanged,
-            onClose = onPhotoViewerClosed
-        )
+        if (isVideoDisplayed && currentVideoUrl.isNotBlank()) {
+            VideoPlayer(
+                videoUri = currentVideoUrl,
+                context = context.applicationContext,
+                onClose = onVideoPlayerClosed
+            )
+        }
+        if (isPhotoViewerDisplayed) {
+            PhotoViewer(
+                photos = property.media.filterIsInstance<Photo>(),
+                selectedPhotoIndex = selectedPhotoIndex,
+                onPhotoIndexChanged = onPhotoIndexChanged,
+                onClose = onPhotoViewerClosed
+            )
+        }
     }
 }
 
 
-@ResponsiveWidths
+@ResponsiveDevices
 @Composable
 fun DetailsScreenPreview() {
     //Preview of the DetailsScreen in success state:

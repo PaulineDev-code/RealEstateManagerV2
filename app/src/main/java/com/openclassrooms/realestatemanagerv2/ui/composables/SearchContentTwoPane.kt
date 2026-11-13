@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -92,13 +93,13 @@ fun SearchContentTwoPane(
             SearchHeaderAnimation()
 
             Text(
-                modifier = Modifier.padding(8.dp),
+                modifier = Modifier.widthIn(max = 480.dp).padding(8.dp),
                 text = stringResource(id = R.string.search_screen_introduction),
                 fontStyle = FontStyle.Italic
             )
 
             SearchMinMaxElement(
-                modifier = Modifier,
+                modifier = Modifier.widthIn(max = 480.dp),
                 title = stringResource(R.string.min_and_max_price),
                 minValue = minPrice,
                 maxValue = maxPrice,
@@ -113,7 +114,7 @@ fun SearchContentTwoPane(
             )
 
             SearchMinMaxElement(
-                modifier = Modifier,
+                modifier = Modifier.widthIn(max = 480.dp),
                 title = stringResource(R.string.min_number_of_medias),
                 minValue = minPhotos,
                 maxValue = minVideos,
@@ -128,8 +129,7 @@ fun SearchContentTwoPane(
             )
 
             SearchMinMaxElement(
-                modifier = Modifier,
-                title = stringResource(R.string.min_and_max_area),
+                modifier = Modifier.widthIn(max = 480.dp),                title = stringResource(R.string.min_and_max_area),
                 minValue = minArea,
                 maxValue = maxArea,
                 onMinValueChange = onMinAreaChange,
@@ -143,8 +143,7 @@ fun SearchContentTwoPane(
             )
 
             SearchMinMaxElement(
-                modifier = Modifier,
-                title = stringResource(R.string.min_and_max_number_of_rooms),
+                modifier = Modifier.widthIn(max = 480.dp),                title = stringResource(R.string.min_and_max_number_of_rooms),
                 minValue = minNumberOfRooms,
                 maxValue = maxNumberOfRooms,
                 onMinValueChange = onMinNumberOfRoomsChange,

@@ -3,6 +3,7 @@ package com.openclassrooms.realestatemanagerv2.ui.composables
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -86,13 +87,13 @@ fun SearchContentOnePane(
         SearchHeaderAnimation()
 
         Text(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.widthIn(max = 480.dp).padding(8.dp),
             text = stringResource(id = R.string.search_screen_introduction),
             fontStyle = FontStyle.Italic
         )
 
         SearchMinMaxElement(
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.widthIn(max = 480.dp).padding(top = 8.dp),
             title = stringResource(R.string.min_and_max_price),
             minValue = minPrice,
             maxValue = maxPrice,
@@ -107,6 +108,7 @@ fun SearchContentOnePane(
         )
 
         SearchMinMaxElement(
+            modifier = Modifier.widthIn(max = 480.dp),
             title = stringResource(R.string.min_number_of_medias),
             minValue = minPhotos,
             maxValue = minVideos,
@@ -121,6 +123,7 @@ fun SearchContentOnePane(
         )
 
         SearchMinMaxElement(
+            modifier = Modifier.widthIn(max = 480.dp),
             title = stringResource(R.string.min_and_max_area),
             minValue = minArea,
             maxValue = maxArea,
@@ -135,6 +138,7 @@ fun SearchContentOnePane(
         )
 
         SearchMinMaxElement(
+            modifier = Modifier.widthIn(max = 480.dp),
             title = stringResource(R.string.min_and_max_number_of_rooms),
             minValue = minNumberOfRooms,
             maxValue = maxNumberOfRooms,
@@ -232,7 +236,7 @@ fun SearchContentOnePane(
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true, backgroundColor = -1)
+@ResponsiveDevices
 @Composable
 fun SearchContentOnePanePreview() {
     SearchContentOnePane(
