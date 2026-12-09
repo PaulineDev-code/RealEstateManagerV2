@@ -43,6 +43,7 @@ fun AppTopBar(
     onModifyClick: () -> Unit = {},
     showNetworkWarning: Boolean = false,
     navBarsColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
@@ -113,6 +114,7 @@ fun AppTopBar(
                 scrollBehavior = scrollBehavior,
             )
         },
+        snackbarHost = snackbarHost,
         content = content
     )
 }

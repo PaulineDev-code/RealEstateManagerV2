@@ -12,6 +12,7 @@ import com.openclassrooms.realestatemanagerv2.domain.usecases.ObserveNetworkStat
 import com.openclassrooms.realestatemanagerv2.domain.usecases.SearchPropertiesUseCase
 import com.openclassrooms.realestatemanagerv2.domain.usecases.UpdateMissingLocationUseCase
 import com.openclassrooms.realestatemanagerv2.ui.states.PropertyUiState
+import com.openclassrooms.realestatemanagerv2.ui.states.SavedPropertyChange
 import com.openclassrooms.realestatemanagerv2.utils.DatabaseStatusTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +34,7 @@ import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.any
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -411,6 +413,133 @@ class PropertySharedViewModelTest {
             viewModel.resetProperties()
 
             assertEquals(fakeProperties, (expectMostRecentItem() as PropertyUiState.Success).properties)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_added_notMatchingCriteria_raisesAddedWarningUntilDismissed() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(flowOf(listOf(fakeProperties[0])))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Added)
+
+            val warned = expectMostRecentItem() as PropertyUiState.Success
+            assertEquals(SavedPropertyChange.Added, warned.outOfFiltersWarning)
+            // The detail is still requested and the filtered list is kept
+            assertEquals("prop-2", warned.addedPropertyId)
+            assertTrue(warned.isFiltered)
+            assertEquals(listOf(fakeProperties[0]), warned.properties)
+
+            // Clearing the navigation signal must not hide the warning
+            viewModel.updateAddedProperty(null)
+            assertEquals(
+                SavedPropertyChange.Added,
+                (expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning
+            )
+
+            viewModel.dismissOutOfFiltersWarning()
+            assertNull((expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_matchingCriteria_noWarning() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(flowOf(listOf(fakeProperties[0])))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+
+            viewModel.onPropertySaved("prop-1", SavedPropertyChange.Edited)
+
+            assertNull((expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_withoutFilters_noWarning() = runTest {
+        setupMocks()
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+
+            viewModel.onPropertySaved("unknown-prop", SavedPropertyChange.Added)
+
+            val state = expectMostRecentItem() as PropertyUiState.Success
+            assertNull(state.outOfFiltersWarning)
+            assertEquals("unknown-prop", state.addedPropertyId)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(searchPropertiesUseCase, never()).invoke(any())
+    }
+
+    @Test
+    fun resetProperties_clearsOutOfFiltersWarning() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(flowOf(listOf(fakeProperties[0])))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Added)
+            assertEquals(
+                SavedPropertyChange.Added,
+                (expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning
+            )
+
+            viewModel.resetProperties()
+
+            assertNull((expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_edited_notMatchingCriteria_raisesEditedWarning() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(flowOf(listOf(fakeProperties[0])))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Edited)
+
+            val state = expectMostRecentItem() as PropertyUiState.Success
+            assertEquals(SavedPropertyChange.Edited, state.outOfFiltersWarning)
+            assertEquals("prop-2", state.addedPropertyId)
             cancelAndIgnoreRemainingEvents()
         }
     }

@@ -9,8 +9,10 @@ import com.openclassrooms.realestatemanagerv2.domain.usecases.ObserveNetworkStat
 import com.openclassrooms.realestatemanagerv2.domain.usecases.SearchPropertiesUseCase
 import com.openclassrooms.realestatemanagerv2.domain.usecases.UpdateMissingLocationUseCase
 import com.openclassrooms.realestatemanagerv2.ui.states.PropertyUiState
+import com.openclassrooms.realestatemanagerv2.ui.states.SavedPropertyChange
 import com.openclassrooms.realestatemanagerv2.utils.DatabaseStatusTracker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +46,9 @@ import javax.inject.Inject
  * 4. **Geocoding Maintenance**: Automatically triggering [UpdateMissingLocationUseCase]
  *    on startup and each time the network comes back, to resolve coordinates for
  *    properties added offline.
+ * 5. **Out-of-filters warning**: when a property is added or edited while a search is active
+ *    and it does not match the criteria, its detail stays displayed and the filtered list is
+ *    kept as is; `outOfFiltersWarning` tells the UI which warning to show until acknowledged.
  *
  * @property getAllPropertiesUseCase Use case to observe the complete list of properties.
  * @property searchPropertiesUseCase Use case for multi-criteria property filtering.
@@ -69,7 +74,8 @@ class PropertySharedViewModel @Inject constructor
      */
     private data class ListUiLocalState(
         val addedPropertyId: String? = null,
-        val detailPaneCloseVersion: Int = 0
+        val detailPaneCloseVersion: Int = 0,
+        val outOfFiltersWarning: SavedPropertyChange? = null
     )
 
     /**
@@ -138,7 +144,8 @@ class PropertySharedViewModel @Inject constructor
             propertyUiState.copy(
                 networkStatus = networkStatus,
                 addedPropertyId = local.addedPropertyId,
-                detailPaneCloseVersion = local.detailPaneCloseVersion
+                detailPaneCloseVersion = local.detailPaneCloseVersion,
+                outOfFiltersWarning = local.outOfFiltersWarning
             )
         } else propertyUiState
     }.catch { Log.e(TAG, "error combining flows", it) }
@@ -158,6 +165,40 @@ class PropertySharedViewModel @Inject constructor
     fun updateAddedProperty(propertyId: String?) {
         localState.update { it.copy(addedPropertyId = propertyId) }
         Log.d(TAG, "succes added property ID: ${localState.value.addedPropertyId}")
+    }
+
+    /**
+     * Called when returning from the Add or Edit screen: displays the saved property's detail.
+     *
+     * If a search is active and the property does not match its criteria, the property
+     * will not appear in the filtered list: the out-of-filters warning matching [change] is raised.
+     */
+    fun onPropertySaved(propertyId: String, change: SavedPropertyChange) {
+        updateAddedProperty(propertyId)
+
+        val criteria = listQuery.value.criteria
+        if (criteria != null) {
+            viewModelScope.launch {
+                // Asks the database rather than the displayed list, which may not be refreshed yet
+                val matchesCriteria = try {
+                    searchPropertiesUseCase(criteria).first().any { it.id == propertyId }
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    Log.e(TAG, "Error checking property against criteria", exception)
+                    true
+                }
+                // Ignores the result if the filters changed while checking
+                if (!matchesCriteria && listQuery.value.criteria == criteria) {
+                    localState.update { it.copy(outOfFiltersWarning = change) }
+                }
+            }
+        }
+    }
+
+    /** Called when the user acknowledges the out-of-filters warning. */
+    fun dismissOutOfFiltersWarning() {
+        localState.update { it.copy(outOfFiltersWarning = null) }
     }
 
     /**
@@ -186,8 +227,13 @@ class PropertySharedViewModel @Inject constructor
         updateMissingLocationUseCase()
     }
 
-    /** Signals the UI to close the Detail Pane. */
+    /** Closes the Detail Pane and drops the warning, which only made sense for the old filters. */
     private fun onFiltersChanged() {
-        localState.update { it.copy(detailPaneCloseVersion = it.detailPaneCloseVersion + 1) }
+        localState.update {
+            it.copy(
+                detailPaneCloseVersion = it.detailPaneCloseVersion + 1,
+                outOfFiltersWarning = null
+            )
+        }
     }
 }

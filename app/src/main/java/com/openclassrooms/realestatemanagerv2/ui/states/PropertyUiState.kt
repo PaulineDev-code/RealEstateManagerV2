@@ -27,12 +27,15 @@ sealed interface PropertyUiState {
      * @property isFiltered Boolean flag indicating if the current list is the result of a search query.
      * @property detailPaneCloseVersion A versioning counter used to synchronize the closing of
      * the detail panel in Adaptive Layouts (Material 3 Adaptive Scaffold).
+     * @property outOfFiltersWarning Set when a property was just added or edited but does not
+     * match the active search criteria, until the user acknowledges the warning; null otherwise.
      */
     data class Success(val properties: List<Property>,
                        val networkStatus: NetworkStatus = NetworkStatus.Unknown,
                        val addedPropertyId: String? = null,
                        val isFiltered: Boolean = false,
-                       val detailPaneCloseVersion: Int = 0
+                       val detailPaneCloseVersion: Int = 0,
+                       val outOfFiltersWarning: SavedPropertyChange? = null
     ) : PropertyUiState
 
     /**
