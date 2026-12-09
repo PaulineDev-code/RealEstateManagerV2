@@ -13,6 +13,7 @@ import com.openclassrooms.realestatemanagerv2.domain.model.Agent
 import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertySearchCriteria
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertyStatus
+import app.cash.turbine.test
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -171,5 +172,50 @@ class PropertyRepositoryImplTest {
         assertEquals("123", result.id)
         assertEquals("Manor", result.type)
         assertEquals("Schmidt", result.agent.name)
+    }
+
+    @Test
+    fun `getAllProperties re-emits when a property is inserted`() = runTest {
+        val agent = Agent("1", "Schmidt", "118", "will@agency.com")
+
+        repository.getAllProperties().test {
+            assertEquals(emptyList<Property>(), awaitItem())
+
+            repository.insertProperty(createSimpleProperty("1", "House", agent))
+
+            assertEquals(listOf("1"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `getPropertyById emits null for unknown id then the updated property`() = runTest {
+        val agent = Agent("1", "Schmidt", "118", "will@agency.com")
+
+        repository.getPropertyById("1").test {
+            assertEquals(null, awaitItem())
+
+            repository.insertProperty(createSimpleProperty("1", "House", agent))
+            assertEquals("House", awaitItem()?.type)
+
+            repository.updateProperty(createSimpleProperty("1", "Loft", agent))
+            assertEquals("Loft", awaitItem()?.type)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `searchByCriteria drops a property that no longer matches after an update`() = runTest {
+        val agent = Agent("1", "Schmidt", "118", "will@agency.com")
+        repository.insertProperty(createSimpleProperty("1", "Manor", agent))
+
+        repository.searchByCriteria(PropertySearchCriteria(propertyType = listOf("Manor"))).test {
+            assertEquals(listOf("1"), awaitItem().map { it.id })
+
+            repository.updateProperty(createSimpleProperty("1", "Studio", agent))
+
+            assertEquals(emptyList<Property>(), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }
