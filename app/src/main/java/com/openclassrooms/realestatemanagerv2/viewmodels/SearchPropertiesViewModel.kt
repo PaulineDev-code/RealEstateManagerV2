@@ -60,7 +60,7 @@ class SearchPropertiesViewModel @Inject constructor(
                     handleError(exception)
                 }
                 .collect { agents ->
-                    Log.d("SearchViewModel", "Collected agents: $agents")
+                    Log.d("SearchViewModel", "Collected ${agents.size} agents")
                     updateState {
                         copy(agentList = agents)
                     }

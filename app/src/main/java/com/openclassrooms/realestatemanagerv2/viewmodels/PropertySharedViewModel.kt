@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private const val TAG = "PropertySharedViewModel"
+
 /**
  * Shared ViewModel responsible for orchestrating the property list state, search filtering,
  * and real-time synchronization across the application.
@@ -56,9 +58,6 @@ import javax.inject.Inject
  * @property observeNetworkStatusUseCase Use case to provide a real-time stream of connectivity status.
  * @property databaseStatusTracker Utility to ensure Room DB readiness before data collection.
  */
-
-private const val TAG = "PropertySharedViewModel"
-
 @HiltViewModel
 class PropertySharedViewModel @Inject constructor
     (private val getAllPropertiesUseCase: GetAllPropertiesUseCase,

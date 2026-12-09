@@ -67,7 +67,7 @@ class PropertyDetailsViewModel @Inject constructor
                     )
                 }
                 .collect { property ->
-                    Log.d("DetailsViewModel", "Collected property: $property")
+                    Log.d("DetailsViewModel", "Collected property: ${property?.id}")
                     _uiState.update { currentState -> currentState.withProperty(property) }
                 }
         }

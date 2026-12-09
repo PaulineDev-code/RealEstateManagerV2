@@ -71,7 +71,7 @@ class AddPropertyViewModel @Inject constructor
                     handleError(exception)
                 }
                 .collect { agents ->
-                    Log.d("AddViewModel", "Collected agents: $agents")
+                    Log.d("AddViewModel", "Collected ${agents.size} agents")
                     updateState {
                         copy(agentList = agents)
                     }
