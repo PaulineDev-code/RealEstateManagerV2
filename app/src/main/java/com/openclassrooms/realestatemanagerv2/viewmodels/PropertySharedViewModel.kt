@@ -124,12 +124,6 @@ class PropertySharedViewModel @Inject constructor
         }
     }
 
-    fun updateSelectedProperty(propertyId: String) {
-        updateState {
-            copy(selectedPropertyId = propertyId)
-        }
-    }
-
     fun updateAddedProperty(propertyId: String?) {
         updateState {
             copy(addedPropertyId = propertyId)

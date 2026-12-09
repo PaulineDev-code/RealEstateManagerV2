@@ -23,7 +23,6 @@ sealed interface PropertyUiState {
      *
      * @property properties The list of [Property] domain models to be displayed.
      * @property networkStatus The current real-time connectivity status of the device.
-     * @property selectedPropertyId The ID of the property currently selected by the user.
      * @property addedPropertyId The ID of a newly created property, used for highlighting or navigation.
      * @property isFiltered Boolean flag indicating if the current list is the result of a search query.
      * @property detailPaneCloseVersion A versioning counter used to synchronize the closing of
@@ -31,7 +30,6 @@ sealed interface PropertyUiState {
      */
     data class Success(val properties: List<Property>,
                        val networkStatus: NetworkStatus = NetworkStatus.Unknown,
-                       val selectedPropertyId: String = "",
                        val addedPropertyId: String? = null,
                        val isFiltered: Boolean = false,
                        val detailPaneCloseVersion: Int = 0

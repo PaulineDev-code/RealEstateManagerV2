@@ -195,25 +195,6 @@ class PropertySharedViewModelTest {
     }
 
     @Test
-    fun updateSelectedProperty_updatesSelectedId() = runTest {
-        setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
-        whenever(updateMissingLocationUseCase()).thenReturn(0)
-
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.updateSelectedProperty("prop-2")
-
-        viewModel.uiState.test {
-            val state = awaitItem()
-            assertTrue(state is PropertyUiState.Success)
-            assertEquals("prop-2", (state as PropertyUiState.Success).selectedPropertyId)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
     fun updateAddedProperty_updatesAddedId() = runTest {
         setupMocks()
         whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
