@@ -158,7 +158,7 @@ fun MapScreen(
 
     LaunchedEffect(networkStatus) {
         if (networkStatus == NetworkStatus.Available) {
-            propertiesViewModel.updateAndRefreshIfNeeded()
+            propertiesViewModel.updateMissingLocations()
         }
     }
 

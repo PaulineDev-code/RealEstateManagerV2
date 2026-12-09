@@ -5,7 +5,10 @@ import com.openclassrooms.realestatemanagerv2.domain.model.Agent
 import com.openclassrooms.realestatemanagerv2.domain.repositories.AgentRepository
 import com.openclassrooms.realestatemanagerv2.utils.toAgentEntity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,10 +27,13 @@ class AgentRepositoryImpl @Inject constructor(
         agentDao.updateAgent(agentEntity)
     }
 
-    override suspend fun getAllAgents(): List<Agent> = withContext(Dispatchers.IO){
-        val agentEntities = agentDao.getAllAgents()
-        agentEntities.map { agentEntity ->
-            Agent.fromAgentEntity(agentEntity)
-        }
-    }
+    override fun getAllAgents(): Flow<List<Agent>> =
+        agentDao.getAllAgents()
+            .map { agentEntities ->
+                agentEntities.map { agentEntity ->
+                    Agent.fromAgentEntity(agentEntity)
+                }
+            }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
 }

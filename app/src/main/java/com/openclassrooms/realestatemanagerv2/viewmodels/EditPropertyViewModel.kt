@@ -28,6 +28,7 @@ import com.openclassrooms.realestatemanagerv2.utils.validatePositiveNumber
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -77,9 +78,11 @@ class EditPropertyViewModel @Inject constructor
     init {
         viewModelScope.launch {
             try {
-                val property = getPropertyByIdUseCase(propertyId)
+                // One-shot reads: a form being edited must not be overwritten by database emissions
+                val property = getPropertyByIdUseCase(propertyId).first()
+                    ?: throw IllegalStateException("Property $propertyId not found")
 
-                val agents = getAllAgentsUseCase()
+                val agents = getAllAgentsUseCase().first()
                 Log.d("EditViewModel", "Collected agents: $agents")
                 val newState = PropertyFormUiState.Editing(
                     id = property.id,

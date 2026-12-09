@@ -14,6 +14,7 @@ import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertySearchCriteria
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertyStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -95,7 +96,7 @@ class PropertyRepositoryImplTest {
         repository.insertProperty(property)
 
         // When
-        val result = repository.getAllProperties()
+        val result = repository.getAllProperties().first()
 
         // Then
         assertEquals(1, result.size)
@@ -113,7 +114,7 @@ class PropertyRepositoryImplTest {
         repository.insertProperty(prop2)
 
         // When
-        val result = repository.getPropertyTypes()
+        val result = repository.getPropertyTypes().first()
 
         // Then
         assertEquals(2, result.size)
@@ -134,7 +135,7 @@ class PropertyRepositoryImplTest {
         )
 
         // When
-        val result = repository.searchByCriteria(criteria)
+        val result = repository.searchByCriteria(criteria).first()
 
         // Then
         assertEquals(1, result.size)
@@ -166,7 +167,7 @@ class PropertyRepositoryImplTest {
         repository.insertProperty(property)
 
         // THEN
-        val result = repository.getPropertyById("123")
+        val result = requireNotNull(repository.getPropertyById("123").first())
         assertEquals("123", result.id)
         assertEquals("Manor", result.type)
         assertEquals("Schmidt", result.agent.name)

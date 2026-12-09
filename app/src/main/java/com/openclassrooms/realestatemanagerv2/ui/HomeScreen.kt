@@ -97,7 +97,7 @@ fun HomeScreen(
 
     LaunchedEffect(networkStatus) {
         if (networkStatus == NetworkStatus.Available) {
-            listViewModel.updateAndRefreshIfNeeded()
+            listViewModel.updateMissingLocations()
         }
     }
 

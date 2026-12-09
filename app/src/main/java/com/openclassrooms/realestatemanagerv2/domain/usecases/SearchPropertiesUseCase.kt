@@ -3,6 +3,7 @@ package com.openclassrooms.realestatemanagerv2.domain.usecases
 import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertySearchCriteria
 import com.openclassrooms.realestatemanagerv2.domain.repositories.PropertyRepository
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 /**
@@ -17,9 +18,9 @@ interface SearchPropertiesUseCase {
      * Executes the search operation based on the provided criteria.
      *
      * @param searchCriterias An object containing all filter parameters.
-     * @return A list of [Property] domain models matching the specified criteria.
+     * @return A [Flow] emitting the list of [Property] domain models matching the specified criteria.
      */
-    suspend operator fun invoke(searchCriterias: PropertySearchCriteria): List<Property>
+    operator fun invoke(searchCriterias: PropertySearchCriteria): Flow<List<Property>>
 }
 
 /**
@@ -34,7 +35,7 @@ class SearchPropertiesUseCaseImpl @Inject constructor(
     private val propertyRepository: PropertyRepository
 ) : SearchPropertiesUseCase {
 
-    override suspend operator fun invoke(searchCriterias: PropertySearchCriteria): List<Property> {
+    override operator fun invoke(searchCriterias: PropertySearchCriteria): Flow<List<Property>> {
         return propertyRepository.searchByCriteria(searchCriterias)
     }
 }

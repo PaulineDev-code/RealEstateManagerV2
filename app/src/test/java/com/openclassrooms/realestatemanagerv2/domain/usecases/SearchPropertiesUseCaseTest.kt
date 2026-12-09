@@ -5,6 +5,8 @@ import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertySearchCriteria
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertyStatus
 import com.openclassrooms.realestatemanagerv2.domain.repositories.PropertyRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -42,9 +44,9 @@ class SearchPropertiesUseCaseTest {
             maxPrice = 500000.0,
             propertyType = listOf("House")
         )
-        whenever(propertyRepository.searchByCriteria(criteria)).thenReturn(fakeResults)
+        whenever(propertyRepository.searchByCriteria(criteria)).thenReturn(flowOf(fakeResults))
 
-        val result = useCase(criteria)
+        val result = useCase(criteria).first()
 
         assertEquals(fakeResults, result)
     }

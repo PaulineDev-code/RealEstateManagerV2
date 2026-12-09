@@ -14,7 +14,10 @@ import com.openclassrooms.realestatemanagerv2.utils.mapToPointOfInterestCrossRef
 import com.openclassrooms.realestatemanagerv2.utils.toAgentEntity
 import com.openclassrooms.realestatemanagerv2.utils.toPropertyLocalEntity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -59,26 +62,34 @@ class PropertyRepositoryImpl @Inject constructor(private val database: MyDatabas
         }
     }
 
-    override suspend fun getAllProperties(): List<Property> = withContext(Dispatchers.IO) {
-        val propertyEntities = propertyDao.getAllProperties()
-        propertyEntities.map { propertyWithDetails ->
-            Property.fromPropertyWithDetails(propertyWithDetails)
-        }
-    }
+    // Room re-emits on every write to any table joined by @Relation (medias, agents, POIs...),
+    // distinctUntilChanged drops emissions whose mapped domain models did not change.
+    // Mapping and comparison run on Dispatchers.Default, whatever the collector's dispatcher.
+    override fun getAllProperties(): Flow<List<Property>> =
+        propertyDao.getAllProperties()
+            .map { propertyEntities ->
+                propertyEntities.map { propertyWithDetails ->
+                    Property.fromPropertyWithDetails(propertyWithDetails)
+                }
+            }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
 
-    override suspend fun getPropertyById(id: String): Property = withContext(Dispatchers.IO) {
-        val propertyEntities = propertyDao.getPropertyById(id)
-        Property.fromPropertyWithDetails(propertyEntities)
-    }
+    override fun getPropertyById(id: String): Flow<Property?> =
+        propertyDao.getPropertyById(id)
+            .map { propertyWithDetails ->
+                propertyWithDetails?.let { Property.fromPropertyWithDetails(it) }
+            }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
 
-    override suspend fun getPropertyTypes(): List<String> = withContext(Dispatchers.IO){
-        propertyDao.getDistinctTypes()
-    }
+    override fun getPropertyTypes(): Flow<List<String>> =
+        propertyDao.getDistinctTypes().distinctUntilChanged()
 
-    override suspend fun searchByCriteria(
+    override fun searchByCriteria(
         criteria: PropertySearchCriteria
-    ): List<Property> = withContext(Dispatchers.IO) {
-        val propertyEntities = propertyDao.searchByCriteria(
+    ): Flow<List<Property>> =
+        propertyDao.searchByCriteria(
             propertyTypes       = criteria.propertyType
                 ?.takeIf { it.isNotEmpty() },
             propertyTypesCount = criteria.propertyType?.size,
@@ -98,9 +109,12 @@ class PropertyRepositoryImpl @Inject constructor(private val database: MyDatabas
             minSaleDate         = criteria.minSaleDate,
             agentId             = criteria.agentId
         )
-        propertyEntities.map { propertyWithDetails ->
-            Property.fromPropertyWithDetails(propertyWithDetails)
-        }
-    }
+            .map { propertyEntities ->
+                propertyEntities.map { propertyWithDetails ->
+                    Property.fromPropertyWithDetails(propertyWithDetails)
+                }
+            }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
 
 }
