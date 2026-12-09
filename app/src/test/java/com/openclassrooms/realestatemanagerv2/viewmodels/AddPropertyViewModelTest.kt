@@ -107,6 +107,18 @@ class AddPropertyViewModelTest {
     }
 
     @Test
+    fun init_agentUseCaseCallThrows_emitsError() = runTest {
+        setupMocks()
+        whenever(getAllAgentsUseCase()).thenThrow(RuntimeException("Network error"))
+
+        val viewModel = createViewModel()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is PropertyFormUiState.Error)
+        assertEquals("Network error", (state as PropertyFormUiState.Error).message)
+    }
+
+    @Test
     fun updateType_empty_setsError() = runTest {
         setupMocks()
         whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))

@@ -14,6 +14,7 @@ import com.openclassrooms.realestatemanagerv2.domain.usecases.UpdateMissingLocat
 import com.openclassrooms.realestatemanagerv2.ui.states.PropertyUiState
 import com.openclassrooms.realestatemanagerv2.ui.states.SavedPropertyChange
 import com.openclassrooms.realestatemanagerv2.utils.DatabaseStatusTracker
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -569,6 +570,41 @@ class PropertySharedViewModelTest {
             viewModel.onPropertySaved("prop-2", SavedPropertyChange.Edited)
 
             assertNull((expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_filtersResetDuringCheck_ignoresResult() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        val checkGate = CompletableDeferred<Unit>()
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(
+            // First call: the filtered list
+            flowOf(listOf(fakeProperties[0])),
+            // Second call: the check, held until the filters have been reset
+            flow {
+                checkGate.await()
+                emit(listOf(fakeProperties[0]))
+            }
+        )
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Added)
+
+            viewModel.resetProperties()
+            checkGate.complete(Unit)
+            advanceUntilIdle()
+
+            val state = expectMostRecentItem() as PropertyUiState.Success
+            assertFalse(state.isFiltered)
+            assertNull(state.outOfFiltersWarning)
             cancelAndIgnoreRemainingEvents()
         }
     }

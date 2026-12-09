@@ -89,6 +89,34 @@ class SearchPropertiesViewModelTest {
     }
 
     @Test
+    fun init_agentUseCaseCallThrows_emitsError() = runTest {
+        getAllAgentsUseCase = mock()
+        getPropertyTypesUseCase = mock()
+        whenever(getAllAgentsUseCase()).thenThrow(RuntimeException("Network error"))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
+
+        val viewModel = createViewModel()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is SearchPropertiesUiState.Error)
+        assertEquals("Network error", (state as SearchPropertiesUiState.Error).message)
+    }
+
+    @Test
+    fun init_typesUseCaseCallThrows_emitsError() = runTest {
+        getAllAgentsUseCase = mock()
+        getPropertyTypesUseCase = mock()
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenThrow(RuntimeException("DB error"))
+
+        val viewModel = createViewModel()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is SearchPropertiesUiState.Error)
+        assertEquals("DB error", (state as SearchPropertiesUiState.Error).message)
+    }
+
+    @Test
     fun updateMinPrice_validNumber_clearsError() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
