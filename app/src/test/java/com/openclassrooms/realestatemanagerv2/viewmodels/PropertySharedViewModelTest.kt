@@ -543,4 +543,33 @@ class PropertySharedViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun onPropertySaved_matchingAfterUnacknowledgedWarning_clearsStaleWarning() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        val searchFlow = MutableStateFlow(listOf(fakeProperties[0]))
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(searchFlow)
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Edited)
+            assertEquals(
+                SavedPropertyChange.Edited,
+                (expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning
+            )
+
+            // The warning was never acknowledged, then the property is edited again to match
+            searchFlow.value = fakeProperties
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Edited)
+
+            assertNull((expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

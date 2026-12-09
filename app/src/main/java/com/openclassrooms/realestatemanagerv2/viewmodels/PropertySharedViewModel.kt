@@ -175,6 +175,8 @@ class PropertySharedViewModel @Inject constructor
      */
     fun onPropertySaved(propertyId: String, change: SavedPropertyChange) {
         updateAddedProperty(propertyId)
+        // A warning left unacknowledged (the user navigated away) is about the previous save
+        localState.update { it.copy(outOfFiltersWarning = null) }
 
         val criteria = listQuery.value.criteria
         if (criteria != null) {
