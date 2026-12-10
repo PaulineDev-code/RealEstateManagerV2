@@ -1,5 +1,6 @@
 package com.openclassrooms.realestatemanagerv2.viewmodels
 
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.openclassrooms.realestatemanagerv2.domain.model.Agent
 import com.openclassrooms.realestatemanagerv2.domain.model.NetworkStatus
@@ -11,10 +12,14 @@ import com.openclassrooms.realestatemanagerv2.domain.usecases.ObserveNetworkStat
 import com.openclassrooms.realestatemanagerv2.domain.usecases.SearchPropertiesUseCase
 import com.openclassrooms.realestatemanagerv2.domain.usecases.UpdateMissingLocationUseCase
 import com.openclassrooms.realestatemanagerv2.ui.states.PropertyUiState
+import com.openclassrooms.realestatemanagerv2.ui.states.SavedPropertyChange
 import com.openclassrooms.realestatemanagerv2.utils.DatabaseStatusTracker
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -22,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -100,41 +106,56 @@ class PropertySharedViewModelTest {
         )
     }
 
+    /** Skips the initial [PropertyUiState.Loading] emitted by stateIn before the data arrives. */
+    private suspend fun ReceiveTurbine<PropertyUiState>.awaitLoaded(): PropertyUiState {
+        var state = awaitItem()
+        while (state is PropertyUiState.Loading) state = awaitItem()
+        return state
+    }
+
     @Test
-    fun init_dbReady_loadsPropertiesAndTriggersSync() = runTest {
+    fun init_dbReady_triggersLocationSync() = runTest {
         setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
         whenever(updateMissingLocationUseCase()).thenReturn(0)
 
         createViewModel()
         advanceUntilIdle()
 
-        verify(getAllPropertiesUseCase).invoke()
         verify(updateMissingLocationUseCase).invoke()
     }
 
     @Test
     fun init_dbNotReady_waitsForReady() = runTest {
         setupMocks(dbReady = false)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
 
-        createViewModel()
-        advanceUntilIdle()
+        val viewModel = createViewModel()
 
-        verify(getAllPropertiesUseCase, never()).invoke()
-        verify(updateMissingLocationUseCase, never()).invoke()
+        viewModel.uiState.test {
+            assertEquals(PropertyUiState.Loading, awaitItem())
+            verify(getAllPropertiesUseCase, never()).invoke()
+            verify(updateMissingLocationUseCase, never()).invoke()
+
+            databaseStatusTracker.notifyPrepopulated()
+
+            val state = awaitLoaded() as PropertyUiState.Success
+            assertEquals(fakeProperties, state.properties)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(updateMissingLocationUseCase).invoke()
     }
 
     @Test
     fun init_loadSuccess_emitsSuccessState() = runTest {
         setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
         whenever(updateMissingLocationUseCase()).thenReturn(0)
 
         val viewModel = createViewModel()
-        advanceUntilIdle()
 
         viewModel.uiState.test {
-            val state = awaitItem()
+            val state = awaitLoaded()
             assertTrue(state is PropertyUiState.Success)
             assertEquals(fakeProperties, (state as PropertyUiState.Success).properties)
             cancelAndIgnoreRemainingEvents()
@@ -144,14 +165,13 @@ class PropertySharedViewModelTest {
     @Test
     fun init_loadError_emitsErrorState() = runTest {
         setupMocks()
-        whenever(getAllPropertiesUseCase()).thenThrow(RuntimeException("DB error"))
+        whenever(getAllPropertiesUseCase()).thenReturn(flow { throw RuntimeException("DB error") })
         whenever(updateMissingLocationUseCase()).thenReturn(0)
 
         val viewModel = createViewModel()
-        advanceUntilIdle()
 
         viewModel.uiState.test {
-            val state = awaitItem()
+            val state = awaitLoaded()
             assertTrue(state is PropertyUiState.Error)
             assertEquals("DB error", (state as PropertyUiState.Error).message)
             cancelAndIgnoreRemainingEvents()
@@ -162,14 +182,13 @@ class PropertySharedViewModelTest {
     fun uiState_combinesWithNetworkStatus_available() = runTest {
         val networkFlow = MutableStateFlow(NetworkStatus.Available)
         setupMocks(networkFlow = networkFlow)
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
         whenever(updateMissingLocationUseCase()).thenReturn(0)
 
         val viewModel = createViewModel()
-        advanceUntilIdle()
 
         viewModel.uiState.test {
-            val state = awaitItem()
+            val state = awaitLoaded()
             assertTrue(state is PropertyUiState.Success)
             assertEquals(NetworkStatus.Available, (state as PropertyUiState.Success).networkStatus)
             cancelAndIgnoreRemainingEvents()
@@ -180,14 +199,13 @@ class PropertySharedViewModelTest {
     fun uiState_combinesWithNetworkStatus_unavailable() = runTest {
         val networkFlow = MutableStateFlow(NetworkStatus.Unavailable)
         setupMocks(networkFlow = networkFlow)
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
         whenever(updateMissingLocationUseCase()).thenReturn(0)
 
         val viewModel = createViewModel()
-        advanceUntilIdle()
 
         viewModel.uiState.test {
-            val state = awaitItem()
+            val state = awaitLoaded()
             assertTrue(state is PropertyUiState.Success)
             assertEquals(NetworkStatus.Unavailable, (state as PropertyUiState.Success).networkStatus)
             cancelAndIgnoreRemainingEvents()
@@ -195,20 +213,44 @@ class PropertySharedViewModelTest {
     }
 
     @Test
-    fun updateSelectedProperty_updatesSelectedId() = runTest {
+    fun databaseEmission_updatesListWithoutReloading() = runTest {
         setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
+        val databaseFlow = MutableStateFlow(fakeProperties)
+        whenever(getAllPropertiesUseCase()).thenReturn(databaseFlow)
         whenever(updateMissingLocationUseCase()).thenReturn(0)
 
         val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.updateSelectedProperty("prop-2")
 
         viewModel.uiState.test {
-            val state = awaitItem()
-            assertTrue(state is PropertyUiState.Success)
-            assertEquals("prop-2", (state as PropertyUiState.Success).selectedPropertyId)
+            awaitLoaded()
+
+            databaseFlow.value = listOf(fakeProperties[0])
+
+            val state = awaitItem() as PropertyUiState.Success
+            assertEquals(listOf(fakeProperties[0]), state.properties)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(getAllPropertiesUseCase, times(1)).invoke()
+    }
+
+    @Test
+    fun databaseEmission_keepsUiLocalState() = runTest {
+        setupMocks()
+        val databaseFlow = MutableStateFlow(fakeProperties)
+        whenever(getAllPropertiesUseCase()).thenReturn(databaseFlow)
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.updateAddedProperty("new-prop")
+
+            databaseFlow.value = listOf(fakeProperties[1])
+
+            val state = expectMostRecentItem() as PropertyUiState.Success
+            assertEquals(listOf(fakeProperties[1]), state.properties)
+            assertEquals("new-prop", state.addedPropertyId)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -216,18 +258,18 @@ class PropertySharedViewModelTest {
     @Test
     fun updateAddedProperty_updatesAddedId() = runTest {
         setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
         whenever(updateMissingLocationUseCase()).thenReturn(0)
 
         val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.updateAddedProperty("new-prop")
 
         viewModel.uiState.test {
-            val state = awaitItem()
-            assertTrue(state is PropertyUiState.Success)
-            assertEquals("new-prop", (state as PropertyUiState.Success).addedPropertyId)
+            awaitLoaded()
+            viewModel.updateAddedProperty("new-prop")
+            assertEquals("new-prop", (awaitItem() as PropertyUiState.Success).addedPropertyId)
+
+            viewModel.updateAddedProperty(null)
+            assertNull((awaitItem() as PropertyUiState.Success).addedPropertyId)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -235,20 +277,19 @@ class PropertySharedViewModelTest {
     @Test
     fun searchProperties_emitsFilteredSuccess() = runTest {
         setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
         whenever(updateMissingLocationUseCase()).thenReturn(0)
         val criteria = PropertySearchCriteria(minPrice = 250000.0)
         val filtered = listOf(fakeProperties[0])
-        whenever(searchPropertiesUseCase(criteria)).thenReturn(filtered)
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(flowOf(filtered))
 
         val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.searchProperties(criteria)
-        advanceUntilIdle()
 
         viewModel.uiState.test {
-            val state = awaitItem()
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+
+            val state = expectMostRecentItem()
             assertTrue(state is PropertyUiState.Success)
             state as PropertyUiState.Success
             assertTrue(state.isFiltered)
@@ -261,87 +302,310 @@ class PropertySharedViewModelTest {
     @Test
     fun resetProperties_clearsFilterAndReloads() = runTest {
         setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
         whenever(updateMissingLocationUseCase()).thenReturn(0)
         val criteria = PropertySearchCriteria(minPrice = 250000.0)
-        whenever(searchPropertiesUseCase(criteria)).thenReturn(listOf(fakeProperties[0]))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(flowOf(listOf(fakeProperties[0])))
 
         val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.searchProperties(criteria)
-        advanceUntilIdle()
-        viewModel.resetProperties()
-        advanceUntilIdle()
 
         viewModel.uiState.test {
-            val state = awaitItem()
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+            viewModel.resetProperties()
+
+            val state = expectMostRecentItem()
             assertTrue(state is PropertyUiState.Success)
             state as PropertyUiState.Success
             assertFalse(state.isFiltered)
             assertEquals(fakeProperties, state.properties)
+            assertEquals(2, state.detailPaneCloseVersion)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun refreshProperties_whenNotFiltered_reloads() = runTest {
+    fun resetProperties_afterError_restartsCollection() = runTest {
         setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
+        whenever(getAllPropertiesUseCase()).thenReturn(
+            flow { throw RuntimeException("DB error") },
+            flowOf(fakeProperties)
+        )
         whenever(updateMissingLocationUseCase()).thenReturn(0)
 
         val viewModel = createViewModel()
-        advanceUntilIdle()
 
-        viewModel.refreshProperties()
-        advanceUntilIdle()
+        viewModel.uiState.test {
+            assertTrue(awaitLoaded() is PropertyUiState.Error)
 
-        verify(getAllPropertiesUseCase, times(2)).invoke()
+            viewModel.resetProperties()
+
+            val state = expectMostRecentItem()
+            assertTrue(state is PropertyUiState.Success)
+            assertEquals(fakeProperties, (state as PropertyUiState.Success).properties)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
-    fun refreshProperties_whenFiltered_doesNotReload() = runTest {
+    fun updateMissingLocations_doesNotReloadList() = runTest {
         setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
-        whenever(updateMissingLocationUseCase()).thenReturn(0)
-        val criteria = PropertySearchCriteria(minPrice = 250000.0)
-        whenever(searchPropertiesUseCase(criteria)).thenReturn(listOf(fakeProperties[0]))
-
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.searchProperties(criteria)
-        advanceUntilIdle()
-
-        viewModel.refreshProperties()
-        advanceUntilIdle()
-
-        verify(getAllPropertiesUseCase, times(1)).invoke()
-    }
-
-    @Test
-    fun updateAndRefreshIfNeeded_countPositive_refreshes() = runTest {
-        setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
         whenever(updateMissingLocationUseCase()).thenReturn(2)
 
-        createViewModel()
-        advanceUntilIdle()
+        val viewModel = createViewModel()
 
-        // init calls loadProperties once + updateAndRefreshIfNeeded (count>0 triggers refreshProperties)
-        verify(getAllPropertiesUseCase, times(2)).invoke()
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.updateMissingLocations()
+            cancelAndIgnoreRemainingEvents()
+        }
+        // init + explicit call; the list itself is refreshed by the database Flow
+        verify(updateMissingLocationUseCase, times(2)).invoke()
+        verify(getAllPropertiesUseCase, times(1)).invoke()
     }
 
     @Test
-    fun updateAndRefreshIfNeeded_countZero_noRefresh() = runTest {
+    fun searchProperties_ignoresFullListWritesAndFollowsSearchResults() = runTest {
         setupMocks()
-        whenever(getAllPropertiesUseCase()).thenReturn(fakeProperties)
+        val fullListFlow = MutableStateFlow(fakeProperties)
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        val searchFlow = MutableStateFlow(listOf(fakeProperties[0]))
+        whenever(getAllPropertiesUseCase()).thenReturn(fullListFlow)
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(searchFlow)
         whenever(updateMissingLocationUseCase()).thenReturn(0)
 
-        createViewModel()
-        advanceUntilIdle()
+        val viewModel = createViewModel()
 
-        // init calls loadProperties once, updateAndRefreshIfNeeded returns 0 so no refresh
-        verify(getAllPropertiesUseCase, times(1)).invoke()
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+            assertEquals(listOf(fakeProperties[0]), (expectMostRecentItem() as PropertyUiState.Success).properties)
+
+            // A background write on the full list must not replace the filtered list
+            fullListFlow.value = emptyList()
+            expectNoEvents()
+            assertEquals(0, fullListFlow.subscriptionCount.value)
+
+            // The filtered list itself is live
+            searchFlow.value = emptyList()
+            val state = awaitItem() as PropertyUiState.Success
+            assertTrue(state.isFiltered)
+            assertEquals(emptyList<Property>(), state.properties)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun useCaseCallThrows_emitsErrorThenResetRestarts() = runTest {
+        setupMocks()
+        whenever(getAllPropertiesUseCase())
+            .thenThrow(RuntimeException("DB error"))
+            .thenReturn(flowOf(fakeProperties))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            val error = awaitLoaded()
+            assertTrue(error is PropertyUiState.Error)
+            assertEquals("DB error", (error as PropertyUiState.Error).message)
+
+            viewModel.resetProperties()
+
+            assertEquals(fakeProperties, (expectMostRecentItem() as PropertyUiState.Success).properties)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_added_notMatchingCriteria_raisesAddedWarningUntilDismissed() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(flowOf(listOf(fakeProperties[0])))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Added)
+
+            val warned = expectMostRecentItem() as PropertyUiState.Success
+            assertEquals(SavedPropertyChange.Added, warned.outOfFiltersWarning)
+            // The detail is still requested and the filtered list is kept
+            assertEquals("prop-2", warned.addedPropertyId)
+            assertTrue(warned.isFiltered)
+            assertEquals(listOf(fakeProperties[0]), warned.properties)
+
+            // Clearing the navigation signal must not hide the warning
+            viewModel.updateAddedProperty(null)
+            assertEquals(
+                SavedPropertyChange.Added,
+                (expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning
+            )
+
+            viewModel.dismissOutOfFiltersWarning()
+            assertNull((expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_matchingCriteria_noWarning() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(flowOf(listOf(fakeProperties[0])))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+
+            viewModel.onPropertySaved("prop-1", SavedPropertyChange.Edited)
+
+            assertNull((expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_withoutFilters_noWarning() = runTest {
+        setupMocks()
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+
+            viewModel.onPropertySaved("unknown-prop", SavedPropertyChange.Added)
+
+            val state = expectMostRecentItem() as PropertyUiState.Success
+            assertNull(state.outOfFiltersWarning)
+            assertEquals("unknown-prop", state.addedPropertyId)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(searchPropertiesUseCase, never()).invoke(any())
+    }
+
+    @Test
+    fun resetProperties_clearsOutOfFiltersWarning() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(flowOf(listOf(fakeProperties[0])))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Added)
+            assertEquals(
+                SavedPropertyChange.Added,
+                (expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning
+            )
+
+            viewModel.resetProperties()
+
+            assertNull((expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_edited_notMatchingCriteria_raisesEditedWarning() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(flowOf(listOf(fakeProperties[0])))
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Edited)
+
+            val state = expectMostRecentItem() as PropertyUiState.Success
+            assertEquals(SavedPropertyChange.Edited, state.outOfFiltersWarning)
+            assertEquals("prop-2", state.addedPropertyId)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_matchingAfterUnacknowledgedWarning_clearsStaleWarning() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        val searchFlow = MutableStateFlow(listOf(fakeProperties[0]))
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(searchFlow)
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Edited)
+            assertEquals(
+                SavedPropertyChange.Edited,
+                (expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning
+            )
+
+            // The warning was never acknowledged, then the property is edited again to match
+            searchFlow.value = fakeProperties
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Edited)
+
+            assertNull((expectMostRecentItem() as PropertyUiState.Success).outOfFiltersWarning)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun onPropertySaved_filtersResetDuringCheck_ignoresResult() = runTest {
+        setupMocks()
+        val criteria = PropertySearchCriteria(minPrice = 250000.0)
+        val checkGate = CompletableDeferred<Unit>()
+        whenever(getAllPropertiesUseCase()).thenReturn(flowOf(fakeProperties))
+        whenever(searchPropertiesUseCase(criteria)).thenReturn(
+            // First call: the filtered list
+            flowOf(listOf(fakeProperties[0])),
+            // Second call: the check, held until the filters have been reset
+            flow {
+                checkGate.await()
+                emit(listOf(fakeProperties[0]))
+            }
+        )
+        whenever(updateMissingLocationUseCase()).thenReturn(0)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            awaitLoaded()
+            viewModel.searchProperties(criteria)
+            viewModel.onPropertySaved("prop-2", SavedPropertyChange.Added)
+
+            viewModel.resetProperties()
+            checkGate.complete(Unit)
+            advanceUntilIdle()
+
+            val state = expectMostRecentItem() as PropertyUiState.Success
+            assertFalse(state.isFiltered)
+            assertNull(state.outOfFiltersWarning)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }

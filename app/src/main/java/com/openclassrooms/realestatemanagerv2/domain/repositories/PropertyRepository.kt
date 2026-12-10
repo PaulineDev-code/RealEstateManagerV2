@@ -2,6 +2,7 @@ package com.openclassrooms.realestatemanagerv2.domain.repositories
 
 import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertySearchCriteria
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Repository interface that defines the data contract for all [Property] operations.
@@ -27,37 +28,39 @@ interface PropertyRepository {
     suspend fun updateProperty(property: Property): Unit
 
     /**
-     * Retrieves the complete list of all properties stored in the database.
+     * Observes the complete list of all properties stored in the database.
      *
-     * @return A list of all available [Property] objects.
+     * @return A [Flow] emitting the list of all available [Property] objects
+     * each time one of the underlying tables changes.
      */
-    suspend fun getAllProperties(): List<Property>
+    fun getAllProperties(): Flow<List<Property>>
 
     /**
-     * Retrieves a specific property by its unique identifier.
+     * Observes a specific property by its unique identifier.
      *
      * @param id The unique ID of the property to find.
-     * @return The [Property] matching the ID.
-     * @throws Exception if no property is found with the given ID.
+     * @return A [Flow] emitting the [Property] matching the ID,
+     * or null if no property exists with this ID.
      */
-    suspend fun getPropertyById(id: String): Property
+    fun getPropertyById(id: String): Flow<Property?>
 
     /**
-     * Retrieves the list of all distinct property types currently available
+     * Observes the list of all distinct property types currently available
      * in the data source (e.g., House, Apartment, Loft).
      *
      * This is primarily used to populate the property type filter in search or creation forms.
      *
-     * @return A list of unique property type strings.
+     * @return A [Flow] emitting the list of unique property type strings.
      */
-    suspend fun getPropertyTypes(): List<String>
+    fun getPropertyTypes(): Flow<List<String>>
 
     /**
      * Performs a complex search query based on multiple filtering criteria.
      *
      * @param criteria An object containing the various filter parameters
      * (price range, area, rooms, etc.).
-     * @return A filtered list of [Property] objects matching the specified [PropertySearchCriteria].
+     * @return A [Flow] emitting the filtered list of [Property] objects matching
+     * the specified [PropertySearchCriteria], updated when the data changes.
      */
-    suspend fun searchByCriteria(criteria: PropertySearchCriteria): List<Property>
+    fun searchByCriteria(criteria: PropertySearchCriteria): Flow<List<Property>>
 }

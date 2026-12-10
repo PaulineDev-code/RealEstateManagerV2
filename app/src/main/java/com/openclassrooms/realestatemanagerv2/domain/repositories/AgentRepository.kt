@@ -1,6 +1,7 @@
 package com.openclassrooms.realestatemanagerv2.domain.repositories
 
 import com.openclassrooms.realestatemanagerv2.domain.model.Agent
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Repository interface that defines the abstraction layer for [Agent] data operations.
@@ -26,12 +27,13 @@ interface AgentRepository {
     suspend fun updateAgent(agent: Agent): Unit
 
     /**
-     * Retrieves the complete list of real estate agents from the data source.
+     * Observes the complete list of real estate agents from the data source.
      *
      * This is typically used to populate selection lists (Spinners) in the UI
      * for property creation or search filters.
      *
-     * @return A list of all available [Agent] objects.
+     * @return A [Flow] emitting the list of all available [Agent] objects
+     * each time the agents table changes.
      */
-    suspend fun getAllAgents(): List<Agent>
+    fun getAllAgents(): Flow<List<Agent>>
 }

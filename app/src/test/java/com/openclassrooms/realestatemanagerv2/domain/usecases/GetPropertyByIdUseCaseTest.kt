@@ -4,6 +4,8 @@ import com.openclassrooms.realestatemanagerv2.domain.model.Agent
 import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertyStatus
 import com.openclassrooms.realestatemanagerv2.domain.repositories.PropertyRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -33,9 +35,9 @@ class GetPropertyByIdUseCaseTest {
 
     @Test
     fun invoke_returnsPropertyFromRepository() = runTest {
-        whenever(propertyRepository.getPropertyById("prop-1")).thenReturn(fakeProperty)
+        whenever(propertyRepository.getPropertyById("prop-1")).thenReturn(flowOf(fakeProperty))
 
-        val result = useCase("prop-1")
+        val result = useCase("prop-1").first()
 
         assertEquals(fakeProperty, result)
     }

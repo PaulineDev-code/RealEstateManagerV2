@@ -14,6 +14,8 @@ import com.openclassrooms.realestatemanagerv2.domain.usecases.UpdatePropertyUseC
 import com.openclassrooms.realestatemanagerv2.ui.states.PropertyFormUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -84,8 +86,8 @@ class EditPropertyViewModelTest {
     @Test
     fun init_withPropertyId_prefillsForm() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flowOf(fakeProperty))
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
 
         val viewModel = createViewModel()
 
@@ -106,8 +108,8 @@ class EditPropertyViewModelTest {
     @Test
     fun init_withPropertyId_loadsAgents() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flowOf(fakeProperty))
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
 
         val viewModel = createViewModel()
 
@@ -118,7 +120,7 @@ class EditPropertyViewModelTest {
     @Test
     fun init_fetchError_emitsError() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenThrow(RuntimeException("Not found"))
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flow { throw RuntimeException("Not found") })
 
         val viewModel = createViewModel()
 
@@ -130,8 +132,8 @@ class EditPropertyViewModelTest {
     @Test
     fun updateProperty_addressUnchanged_skipsGeocoding() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flowOf(fakeProperty))
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateProperty()
@@ -142,8 +144,8 @@ class EditPropertyViewModelTest {
     @Test
     fun updateProperty_addressChanged_callsGeocoding() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flowOf(fakeProperty))
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         whenever(getLocationUseCase(any())).thenReturn(LatLng(42.0, -76.0))
         val viewModel = createViewModel()
 
@@ -156,8 +158,8 @@ class EditPropertyViewModelTest {
     @Test
     fun updateProperty_success_emitsSuccess() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flowOf(fakeProperty))
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateProperty()
@@ -170,8 +172,8 @@ class EditPropertyViewModelTest {
     @Test
     fun updateProperty_updateFails_emitsError() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flowOf(fakeProperty))
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         whenever(updatePropertyUseCase(any())).thenThrow(RuntimeException("DB error"))
         val viewModel = createViewModel()
 
@@ -185,8 +187,8 @@ class EditPropertyViewModelTest {
     @Test
     fun updatePrice_valid_updatesState() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flowOf(fakeProperty))
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updatePrice("400000")
@@ -199,8 +201,8 @@ class EditPropertyViewModelTest {
     @Test
     fun addPhoto_addsToMediaList() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flowOf(fakeProperty))
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         val initialCount = (viewModel.uiState.value as PropertyFormUiState.Editing).mediaLists.size
@@ -215,8 +217,8 @@ class EditPropertyViewModelTest {
     @Test
     fun deleteMedia_removesFromList() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flowOf(fakeProperty))
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         val mediaToDelete = (viewModel.uiState.value as PropertyFormUiState.Editing).mediaLists[0]
@@ -229,8 +231,8 @@ class EditPropertyViewModelTest {
     @Test
     fun returnToEditingState_afterError_restores() = runTest {
         setupMocks()
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(flowOf(fakeProperty))
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         whenever(updatePropertyUseCase(any())).thenThrow(RuntimeException("DB error"))
         val viewModel = createViewModel()
 

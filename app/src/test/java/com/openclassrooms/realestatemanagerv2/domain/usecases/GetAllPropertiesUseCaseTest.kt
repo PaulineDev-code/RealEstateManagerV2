@@ -4,6 +4,8 @@ import com.openclassrooms.realestatemanagerv2.domain.model.Agent
 import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertyStatus
 import com.openclassrooms.realestatemanagerv2.domain.repositories.PropertyRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -44,18 +46,18 @@ class GetAllPropertiesUseCaseTest {
 
     @Test
     fun invoke_returnsPropertiesFromRepository() = runTest {
-        whenever(propertyRepository.getAllProperties()).thenReturn(fakeProperties)
+        whenever(propertyRepository.getAllProperties()).thenReturn(flowOf(fakeProperties))
 
-        val result = useCase()
+        val result = useCase().first()
 
         assertEquals(fakeProperties, result)
     }
 
     @Test
     fun invoke_emptyList_returnsEmpty() = runTest {
-        whenever(propertyRepository.getAllProperties()).thenReturn(emptyList())
+        whenever(propertyRepository.getAllProperties()).thenReturn(flowOf(emptyList()))
 
-        val result = useCase()
+        val result = useCase().first()
 
         assertEquals(emptyList<Property>(), result)
     }

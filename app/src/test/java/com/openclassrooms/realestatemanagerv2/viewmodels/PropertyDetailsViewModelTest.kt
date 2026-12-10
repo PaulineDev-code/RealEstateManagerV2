@@ -1,12 +1,15 @@
 package com.openclassrooms.realestatemanagerv2.viewmodels
 
 import com.openclassrooms.realestatemanagerv2.domain.model.Agent
+import com.openclassrooms.realestatemanagerv2.domain.model.Photo
 import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.model.PropertyStatus
 import com.openclassrooms.realestatemanagerv2.domain.usecases.GetPropertyByIdUseCase
 import com.openclassrooms.realestatemanagerv2.ui.states.PropertyDetailsUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -75,7 +78,7 @@ class PropertyDetailsViewModelTest {
 
     @Test
     fun getPropertyById_validId_emitsSuccessWithProperty() = runTest {
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(MutableStateFlow(fakeProperty))
         viewModel = createViewModel()
 
         viewModel.getPropertyById("prop-1")
@@ -90,7 +93,7 @@ class PropertyDetailsViewModelTest {
 
     @Test
     fun getPropertyById_error_emitsError() = runTest {
-        whenever(getPropertyByIdUseCase("bad-id")).thenThrow(RuntimeException("Not found"))
+        whenever(getPropertyByIdUseCase("bad-id")).thenReturn(flow { throw RuntimeException("Not found") })
         viewModel = createViewModel()
 
         viewModel.getPropertyById("bad-id")
@@ -101,8 +104,8 @@ class PropertyDetailsViewModelTest {
     }
 
     @Test
-    fun getPropertyById_sameIdTwice_fetchesOnlyOnce() = runTest {
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
+    fun getPropertyById_sameIdTwice_observesOnlyOnce() = runTest {
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(MutableStateFlow(fakeProperty))
         viewModel = createViewModel()
 
         viewModel.getPropertyById("prop-1")
@@ -114,8 +117,8 @@ class PropertyDetailsViewModelTest {
     @Test
     fun getPropertyById_differentId_fetchesAgain() = runTest {
         val fakeProperty2 = fakeProperty.copy(id = "prop-2")
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
-        whenever(getPropertyByIdUseCase("prop-2")).thenReturn(fakeProperty2)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(MutableStateFlow(fakeProperty))
+        whenever(getPropertyByIdUseCase("prop-2")).thenReturn(MutableStateFlow(fakeProperty2))
         viewModel = createViewModel()
 
         viewModel.getPropertyById("prop-1")
@@ -127,7 +130,7 @@ class PropertyDetailsViewModelTest {
 
     @Test
     fun updateSelectedPhotoIndex_updatesState() = runTest {
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(MutableStateFlow(fakeProperty))
         viewModel = createViewModel()
         viewModel.getPropertyById("prop-1")
 
@@ -140,7 +143,7 @@ class PropertyDetailsViewModelTest {
 
     @Test
     fun updatePhotoViewerShown_updatesState() = runTest {
-        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(fakeProperty)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(MutableStateFlow(fakeProperty))
         viewModel = createViewModel()
         viewModel.getPropertyById("prop-1")
 
@@ -153,7 +156,7 @@ class PropertyDetailsViewModelTest {
 
     @Test
     fun updatePhotoViewerShown_whenNotSuccess_noOp() = runTest {
-        whenever(getPropertyByIdUseCase("bad-id")).thenThrow(RuntimeException("Not found"))
+        whenever(getPropertyByIdUseCase("bad-id")).thenReturn(flow { throw RuntimeException("Not found") })
         viewModel = createViewModel()
         viewModel.getPropertyById("bad-id")
 
@@ -161,5 +164,112 @@ class PropertyDetailsViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state is PropertyDetailsUiState.Error)
+    }
+
+    @Test
+    fun getPropertyById_unknownId_emitsSuccessWithNullProperty() = runTest {
+        whenever(getPropertyByIdUseCase("unknown")).thenReturn(MutableStateFlow(null))
+        viewModel = createViewModel()
+
+        viewModel.getPropertyById("unknown")
+
+        val state = viewModel.uiState.value
+        assertTrue(state is PropertyDetailsUiState.Success)
+        assertNull((state as PropertyDetailsUiState.Success).property)
+    }
+
+    @Test
+    fun getPropertyById_afterError_sameIdRetries() = runTest {
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(
+            flow { throw RuntimeException("Not found") },
+            MutableStateFlow(fakeProperty)
+        )
+        viewModel = createViewModel()
+
+        viewModel.getPropertyById("prop-1")
+        assertTrue(viewModel.uiState.value is PropertyDetailsUiState.Error)
+
+        viewModel.getPropertyById("prop-1")
+
+        val state = viewModel.uiState.value
+        assertTrue(state is PropertyDetailsUiState.Success)
+        assertEquals(fakeProperty, (state as PropertyDetailsUiState.Success).property)
+        verify(getPropertyByIdUseCase, times(2)).invoke("prop-1")
+    }
+
+    @Test
+    fun databaseEmission_updatesDisplayedProperty() = runTest {
+        val databaseFlow = MutableStateFlow<Property?>(fakeProperty)
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(databaseFlow)
+        viewModel = createViewModel()
+        viewModel.getPropertyById("prop-1")
+
+        databaseFlow.value = fakeProperty.copy(type = "Loft")
+
+        val state = viewModel.uiState.value as PropertyDetailsUiState.Success
+        assertEquals("Loft", state.property?.type)
+    }
+
+    @Test
+    fun databaseEmission_keepsPhotoViewerStateAndClampsIndex() = runTest {
+        val photos = listOf(Photo("url-1", "one"), Photo("url-2", "two"), Photo("url-3", "three"))
+        val databaseFlow = MutableStateFlow<Property?>(fakeProperty.copy(media = photos))
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(databaseFlow)
+        viewModel = createViewModel()
+        viewModel.getPropertyById("prop-1")
+        viewModel.updateSelectedPhotoIndex(2)
+        viewModel.updatePhotoViewerShown(true)
+
+        databaseFlow.value = fakeProperty.copy(media = photos.take(1))
+
+        val state = viewModel.uiState.value as PropertyDetailsUiState.Success
+        assertEquals(0, state.selectedPhotoIndex)
+        assertTrue(state.isPhotoViewerShown)
+    }
+
+    @Test
+    fun getPropertyById_differentId_stopsObservingPreviousProperty() = runTest {
+        val firstFlow = MutableStateFlow<Property?>(fakeProperty)
+        val fakeProperty2 = fakeProperty.copy(id = "prop-2")
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(firstFlow)
+        whenever(getPropertyByIdUseCase("prop-2")).thenReturn(MutableStateFlow(fakeProperty2))
+        viewModel = createViewModel()
+        viewModel.getPropertyById("prop-1")
+        viewModel.getPropertyById("prop-2")
+
+        firstFlow.value = fakeProperty.copy(type = "Loft")
+
+        assertEquals(0, firstFlow.subscriptionCount.value)
+        val state = viewModel.uiState.value as PropertyDetailsUiState.Success
+        assertEquals(fakeProperty2, state.property)
+    }
+
+    @Test
+    fun getPropertyById_useCaseCallThrows_emitsError() = runTest {
+        whenever(getPropertyByIdUseCase("prop-1")).thenThrow(RuntimeException("Boom"))
+        viewModel = createViewModel()
+
+        viewModel.getPropertyById("prop-1")
+
+        val state = viewModel.uiState.value
+        assertTrue(state is PropertyDetailsUiState.Error)
+        assertEquals("Boom", (state as PropertyDetailsUiState.Error).message)
+    }
+
+    @Test
+    fun databaseEmission_withoutPhotos_closesPhotoViewer() = runTest {
+        val photos = listOf(Photo("url-1", "one"), Photo("url-2", "two"))
+        val databaseFlow = MutableStateFlow<Property?>(fakeProperty.copy(media = photos))
+        whenever(getPropertyByIdUseCase("prop-1")).thenReturn(databaseFlow)
+        viewModel = createViewModel()
+        viewModel.getPropertyById("prop-1")
+        viewModel.updateSelectedPhotoIndex(1)
+        viewModel.updatePhotoViewerShown(true)
+
+        databaseFlow.value = fakeProperty.copy(media = emptyList())
+
+        val state = viewModel.uiState.value as PropertyDetailsUiState.Success
+        assertEquals(0, state.selectedPhotoIndex)
+        assertEquals(false, state.isPhotoViewerShown)
     }
 }

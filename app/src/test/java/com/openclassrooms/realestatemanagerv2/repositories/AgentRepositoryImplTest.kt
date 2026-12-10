@@ -7,6 +7,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -82,9 +84,9 @@ class AgentRepositoryImplTest {
             fakeAgentEntity,
             AgentEntity("agent-2", "Jane Doe", "555-0101", "jane@example.com")
         )
-        whenever(agentDao.getAllAgents()).thenReturn(entities)
+        whenever(agentDao.getAllAgents()).thenReturn(flowOf(entities))
 
-        val result = repository.getAllAgents()
+        val result = repository.getAllAgents().first()
 
         assertEquals(2, result.size)
         assertEquals("agent-1", result[0].id)
@@ -95,9 +97,9 @@ class AgentRepositoryImplTest {
 
     @Test
     fun getAllAgents_emptyList_returnsEmpty() = runTest {
-        whenever(agentDao.getAllAgents()).thenReturn(emptyList())
+        whenever(agentDao.getAllAgents()).thenReturn(flowOf(emptyList()))
 
-        val result = repository.getAllAgents()
+        val result = repository.getAllAgents().first()
 
         assertEquals(emptyList<Agent>(), result)
     }

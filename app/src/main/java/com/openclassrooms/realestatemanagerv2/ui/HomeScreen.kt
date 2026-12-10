@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
@@ -43,6 +46,7 @@ import com.openclassrooms.realestatemanagerv2.ui.composables.ErrorStateContent
 import com.openclassrooms.realestatemanagerv2.ui.composables.HomeContent
 import com.openclassrooms.realestatemanagerv2.ui.states.PropertyDetailsUiState
 import com.openclassrooms.realestatemanagerv2.ui.states.PropertyUiState
+import com.openclassrooms.realestatemanagerv2.ui.states.SavedPropertyChange
 import com.openclassrooms.realestatemanagerv2.viewmodels.PropertyDetailsViewModel
 import com.openclassrooms.realestatemanagerv2.viewmodels.PropertySharedViewModel
 import kotlinx.coroutines.launch
@@ -97,7 +101,7 @@ fun HomeScreen(
 
     LaunchedEffect(networkStatus) {
         if (networkStatus == NetworkStatus.Available) {
-            listViewModel.updateAndRefreshIfNeeded()
+            listViewModel.updateMissingLocations()
         }
     }
 
@@ -114,6 +118,27 @@ fun HomeScreen(
         if (propertyIdToDisplay != null) {
             navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, propertyIdToDisplay)
             listViewModel.updateAddedProperty(null)
+        }
+    }
+
+    // Stays on screen until the user taps OK, unlike a toast which could be missed
+    val snackbarHostState = remember { SnackbarHostState() }
+    val outOfFiltersWarning = successListState?.outOfFiltersWarning
+    val outOfFiltersMessage = when (outOfFiltersWarning) {
+        SavedPropertyChange.Added -> stringResource(R.string.added_property_out_of_filters)
+        SavedPropertyChange.Edited -> stringResource(R.string.edited_property_out_of_filters)
+        null -> ""
+    }
+    val okLabel = stringResource(R.string.ok)
+
+    LaunchedEffect(outOfFiltersWarning) {
+        if (outOfFiltersWarning != null) {
+            snackbarHostState.showSnackbar(
+                message = outOfFiltersMessage,
+                actionLabel = okLabel,
+                duration = SnackbarDuration.Indefinite
+            )
+            listViewModel.dismissOutOfFiltersWarning()
         }
     }
 
@@ -149,7 +174,8 @@ fun HomeScreen(
         showModifyButton = navigator.currentDestination?.contentKey != null,
         onModifyClick = { navigator.currentDestination?.contentKey?.let { onNavigateToEdit(it) } },
         showNetworkWarning = successListState?.networkStatus == NetworkStatus.Unavailable,
-        navBarsColor = navBarsColor
+        navBarsColor = navBarsColor,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
 
         NavigableListDetailPaneScaffold(

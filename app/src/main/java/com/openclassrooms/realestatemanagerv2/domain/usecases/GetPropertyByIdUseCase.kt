@@ -2,6 +2,7 @@ package com.openclassrooms.realestatemanagerv2.domain.usecases
 
 import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.repositories.PropertyRepository
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 /**
@@ -14,12 +15,13 @@ import javax.inject.Inject
 interface GetPropertyByIdUseCase {
 
     /**
-     * Executes the retrieval process for a single property.
+     * Executes the observation of a single property.
      *
-     * @param id The unique identifier (UUID) of the property to be fetched.
-     * @return The [Property] domain model matching the provided ID.
+     * @param id The unique identifier (UUID) of the property to be observed.
+     * @return A [Flow] emitting the [Property] domain model matching the provided ID,
+     * or null if it does not exist.
      */
-    suspend operator fun invoke(id: String): Property
+    operator fun invoke(id: String): Flow<Property?>
 }
 
 /**
@@ -34,7 +36,7 @@ class GetPropertyByIdUseCaseImpl @Inject constructor(
     private val propertyRepository: PropertyRepository
 ) : GetPropertyByIdUseCase {
 
-    override suspend operator fun invoke(id: String): Property {
+    override operator fun invoke(id: String): Flow<Property?> {
         return propertyRepository.getPropertyById(id)
     }
 }

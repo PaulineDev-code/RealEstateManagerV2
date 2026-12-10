@@ -10,6 +10,9 @@ import com.openclassrooms.realestatemanagerv2.domain.usecases.GetLocationUseCase
 import com.openclassrooms.realestatemanagerv2.ui.states.PropertyFormUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -82,7 +85,7 @@ class AddPropertyViewModelTest {
     @Test
     fun init_loadsAgents_intoEditingState() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
 
         val viewModel = createViewModel()
 
@@ -93,6 +96,18 @@ class AddPropertyViewModelTest {
 
     @Test
     fun init_agentLoadFails_emitsError() = runTest {
+        setupMocks()
+        whenever(getAllAgentsUseCase()).thenReturn(flow { throw RuntimeException("Network error") })
+
+        val viewModel = createViewModel()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is PropertyFormUiState.Error)
+        assertEquals("Network error", (state as PropertyFormUiState.Error).message)
+    }
+
+    @Test
+    fun init_agentUseCaseCallThrows_emitsError() = runTest {
         setupMocks()
         whenever(getAllAgentsUseCase()).thenThrow(RuntimeException("Network error"))
 
@@ -106,7 +121,7 @@ class AddPropertyViewModelTest {
     @Test
     fun updateType_empty_setsError() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateType("")
@@ -119,7 +134,7 @@ class AddPropertyViewModelTest {
     @Test
     fun updateType_valid_clearsError() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateType("House")
@@ -132,7 +147,7 @@ class AddPropertyViewModelTest {
     @Test
     fun updatePrice_negative_setsError() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updatePrice("-100")
@@ -145,7 +160,7 @@ class AddPropertyViewModelTest {
     @Test
     fun updatePrice_valid_clearsError() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updatePrice("300000")
@@ -158,7 +173,7 @@ class AddPropertyViewModelTest {
     @Test
     fun updateDescription_tooShort_setsError() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateDescription("abc")
@@ -171,7 +186,7 @@ class AddPropertyViewModelTest {
     @Test
     fun updateAddress_empty_setsError() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateAddress("")
@@ -184,7 +199,7 @@ class AddPropertyViewModelTest {
     @Test
     fun updateNumberOfRooms_nonNumeric_setsError() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateNumberOfRooms("abc")
@@ -197,7 +212,7 @@ class AddPropertyViewModelTest {
     @Test
     fun isFormValid_allFieldsValid_returnsTrue() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         fillValidForm(viewModel)
@@ -209,7 +224,7 @@ class AddPropertyViewModelTest {
     @Test
     fun isFormValid_missingAgent_returnsFalse() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateType("House")
@@ -231,7 +246,7 @@ class AddPropertyViewModelTest {
     @Test
     fun isFormValid_noMedia_returnsFalse() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateType("House")
@@ -251,7 +266,7 @@ class AddPropertyViewModelTest {
     @Test
     fun isFormValid_noPoi_returnsFalse() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateType("House")
@@ -273,7 +288,7 @@ class AddPropertyViewModelTest {
     @Test
     fun isFormValid_noEntryDate_returnsFalse() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updateType("House")
@@ -295,7 +310,7 @@ class AddPropertyViewModelTest {
     @Test
     fun addPhoto_addsToMediaList() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updatePhotoUri("content://photo1.jpg")
@@ -314,7 +329,7 @@ class AddPropertyViewModelTest {
     @Test
     fun deleteMedia_removesFromList() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         val viewModel = createViewModel()
 
         viewModel.updatePhotoUri("content://photo1.jpg")
@@ -331,7 +346,7 @@ class AddPropertyViewModelTest {
     @Test
     fun createProperty_validForm_emitsSuccessState() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         whenever(getLocationUseCase(any())).thenReturn(LatLng(40.0, -74.0))
         val viewModel = createViewModel()
 
@@ -346,7 +361,7 @@ class AddPropertyViewModelTest {
     @Test
     fun createProperty_geocodingFails_createsWithNullCoords() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         whenever(getLocationUseCase(any())).thenReturn(null)
         val viewModel = createViewModel()
 
@@ -361,7 +376,7 @@ class AddPropertyViewModelTest {
     @Test
     fun returnToEditingState_afterError_restoresPreviousState() = runTest {
         setupMocks()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
         whenever(getLocationUseCase(any())).thenReturn(LatLng(40.0, -74.0))
         whenever(addPropertyUseCase(any())).thenThrow(RuntimeException("DB error"))
         val viewModel = createViewModel()
@@ -376,5 +391,21 @@ class AddPropertyViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state is PropertyFormUiState.Editing)
         assertEquals("House", (state as PropertyFormUiState.Editing).type.value)
+    }
+
+    @Test
+    fun agentsEmission_updatesAgentListWhileEditing() = runTest {
+        setupMocks()
+        val agentsFlow = MutableStateFlow(fakeAgents)
+        whenever(getAllAgentsUseCase()).thenReturn(agentsFlow)
+        val viewModel = createViewModel()
+        viewModel.updateType("House")
+
+        agentsFlow.value = fakeAgents.take(1)
+
+        val state = viewModel.uiState.value as PropertyFormUiState.Editing
+        assertEquals(fakeAgents.take(1), state.agentList)
+        // The form being filled is not reset by the emission
+        assertEquals("House", state.type.value)
     }
 }

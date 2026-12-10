@@ -2,10 +2,11 @@ package com.openclassrooms.realestatemanagerv2.domain.usecases
 
 import com.openclassrooms.realestatemanagerv2.domain.model.Property
 import com.openclassrooms.realestatemanagerv2.domain.repositories.PropertyRepository
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 /**
- * Use case responsible for retrieving the complete collection of real estate properties.
+ * Use case responsible for observing the complete collection of real estate properties.
  *
  * This component acts as the primary data fetcher for the property list screens,
  * abstracting the [PropertyRepository] and providing the Domain layer with
@@ -14,11 +15,11 @@ import javax.inject.Inject
 interface GetAllPropertiesUseCase {
 
     /**
-     * Executes the retrieval process for all properties.
+     * Executes the observation of all properties.
      *
-     * @return A list of all [Property] domain models available in the system.
+     * @return A [Flow] emitting the list of all [Property] domain models available in the system.
      */
-    suspend operator fun invoke(): List<Property>
+    operator fun invoke(): Flow<List<Property>>
 }
 
 /**
@@ -34,6 +35,6 @@ class GetAllPropertiesUseCaseImpl @Inject constructor(
     private val propertyRepository: PropertyRepository
 ) : GetAllPropertiesUseCase {
 
-    override suspend operator fun invoke(): List<Property> =
+    override operator fun invoke(): Flow<List<Property>> =
         propertyRepository.getAllProperties()
 }

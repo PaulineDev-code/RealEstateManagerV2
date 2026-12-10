@@ -113,13 +113,11 @@ class NetworkSyncIntegrationTest {
                 state?.networkStatus == NetworkStatus.Available
             }
 
+            // No manual refresh: the coordinates written by the sync must reach the UI state
+            // through the Flow observed from Room
             composeTestRule.waitUntil(timeoutMillis = 20000) {
-                var isUpdated = false
-                runBlocking {
-                    val property = repository.getPropertyById("test_id")
-                    if (property.latitude != null) isUpdated = true
-                }
-                isUpdated
+                val state = viewModel.uiState.value as? PropertyUiState.Success
+                state?.properties?.find { it.id == "test_id" }?.latitude != null
             }
 
         } finally {

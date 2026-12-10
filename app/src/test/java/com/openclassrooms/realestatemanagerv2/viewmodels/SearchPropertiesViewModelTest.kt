@@ -7,6 +7,9 @@ import com.openclassrooms.realestatemanagerv2.domain.usecases.GetPropertyTypesUs
 import com.openclassrooms.realestatemanagerv2.ui.states.SearchPropertiesUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -59,8 +62,8 @@ class SearchPropertiesViewModelTest {
     fun init_loadsAgentsAndTypes() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
 
         val viewModel = createViewModel()
 
@@ -75,8 +78,8 @@ class SearchPropertiesViewModelTest {
     fun init_agentLoadFails_emitsError() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenThrow(RuntimeException("Network error"))
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flow { throw RuntimeException("Network error") })
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
 
         val viewModel = createViewModel()
 
@@ -86,11 +89,39 @@ class SearchPropertiesViewModelTest {
     }
 
     @Test
+    fun init_agentUseCaseCallThrows_emitsError() = runTest {
+        getAllAgentsUseCase = mock()
+        getPropertyTypesUseCase = mock()
+        whenever(getAllAgentsUseCase()).thenThrow(RuntimeException("Network error"))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
+
+        val viewModel = createViewModel()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is SearchPropertiesUiState.Error)
+        assertEquals("Network error", (state as SearchPropertiesUiState.Error).message)
+    }
+
+    @Test
+    fun init_typesUseCaseCallThrows_emitsError() = runTest {
+        getAllAgentsUseCase = mock()
+        getPropertyTypesUseCase = mock()
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenThrow(RuntimeException("DB error"))
+
+        val viewModel = createViewModel()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is SearchPropertiesUiState.Error)
+        assertEquals("DB error", (state as SearchPropertiesUiState.Error).message)
+    }
+
+    @Test
     fun updateMinPrice_validNumber_clearsError() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         viewModel.updateMinPrice("100")
@@ -104,8 +135,8 @@ class SearchPropertiesViewModelTest {
     fun updateMinPrice_invalidNumber_setsError() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         viewModel.updateMinPrice("abc")
@@ -119,8 +150,8 @@ class SearchPropertiesViewModelTest {
     fun updateMaxArea_negativeNumber_setsError() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         viewModel.updateMaxArea("-5")
@@ -134,8 +165,8 @@ class SearchPropertiesViewModelTest {
     fun isFormValid_noFieldsFilled_returnsFalse() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         val state = viewModel.uiState.value as SearchPropertiesUiState.Editing
@@ -146,8 +177,8 @@ class SearchPropertiesViewModelTest {
     fun isFormValid_oneFieldFilled_returnsTrue() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         viewModel.updateMinPrice("100")
@@ -160,8 +191,8 @@ class SearchPropertiesViewModelTest {
     fun isFormValid_onlyTypeSelected_returnsTrue() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         viewModel.updateTypeSelection("House", true)
@@ -174,8 +205,8 @@ class SearchPropertiesViewModelTest {
     fun isFormValid_fieldWithError_returnsFalse() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         viewModel.updateMinPrice("abc")
@@ -188,8 +219,8 @@ class SearchPropertiesViewModelTest {
     fun getCurrentCriteria_editingState_returnsCriteria() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         viewModel.updateMinPrice("100000")
@@ -207,8 +238,8 @@ class SearchPropertiesViewModelTest {
     fun getCurrentCriteria_errorState_returnsNull() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenThrow(RuntimeException("Error"))
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flow { throw RuntimeException("Error") })
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         val criteria = viewModel.getCurrentCriteria()
@@ -219,8 +250,8 @@ class SearchPropertiesViewModelTest {
     fun updateTypeSelection_addAndRemove_updatesSet() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         viewModel.updateTypeSelection("House", true)
@@ -237,8 +268,8 @@ class SearchPropertiesViewModelTest {
     fun updatePointOfInterestSelection_toggle_updatesSet() = runTest {
         getAllAgentsUseCase = mock()
         getPropertyTypesUseCase = mock()
-        whenever(getAllAgentsUseCase()).thenReturn(fakeAgents)
-        whenever(getPropertyTypesUseCase()).thenReturn(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(flowOf(fakeAgents))
+        whenever(getPropertyTypesUseCase()).thenReturn(flowOf(fakeTypes))
         val viewModel = createViewModel()
 
         viewModel.updatePointOfInterestSelection(PointOfInterest.PARK, true)
@@ -248,5 +279,26 @@ class SearchPropertiesViewModelTest {
         viewModel.updatePointOfInterestSelection(PointOfInterest.PARK, false)
         state = viewModel.uiState.value as SearchPropertiesUiState.Editing
         assertFalse(state.nearbyPointSet.contains(PointOfInterest.PARK))
+    }
+
+    @Test
+    fun agentsAndTypesEmissions_updateListsWhileEditing() = runTest {
+        getAllAgentsUseCase = mock()
+        getPropertyTypesUseCase = mock()
+        val agentsFlow = MutableStateFlow(fakeAgents)
+        val typesFlow = MutableStateFlow(fakeTypes)
+        whenever(getAllAgentsUseCase()).thenReturn(agentsFlow)
+        whenever(getPropertyTypesUseCase()).thenReturn(typesFlow)
+        val viewModel = createViewModel()
+        viewModel.updateMinPrice("1000")
+
+        agentsFlow.value = fakeAgents.take(1)
+        typesFlow.value = fakeTypes + "Castle"
+
+        val state = viewModel.uiState.value as SearchPropertiesUiState.Editing
+        assertEquals(fakeAgents.take(1), state.agentList)
+        assertEquals(fakeTypes + "Castle", state.allTypes)
+        // The criteria being typed are not reset by the emissions
+        assertEquals("1000", state.minPrice.value)
     }
 }

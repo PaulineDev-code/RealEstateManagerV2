@@ -51,6 +51,8 @@
     <string name="import_a_video">Import a video</string>
     //HomeScreen
     <string name="select_property_to_details">Select a property to see its details</string>
+    <string name="added_property_out_of_filters">This property was added but doesn\'t match your current filters. Erase the filters to see it in the list.</string>
+    <string name="edited_property_out_of_filters">This property was updated and no longer matches your current filters. Erase the filters to see it in the list.</string>
     //SearchScreen
     <string name="search_screen_introduction">Search for properties using at least one of the following criteria</string>
     <string name="min_date_of_entry">Min date of entry</string>
@@ -96,6 +98,7 @@
     //App utils
     <string name="error_unknown">An unknown error occurred</string>
     <string name="retry">Retry</string>
+    <string name="ok">OK</string>
     <string name="select_an_agent">Select an agent</string>
     <string name="clear_agent">Clear agent</string>
     <string name="dropdown">Dropdown</string>

@@ -2,6 +2,8 @@ package com.openclassrooms.realestatemanagerv2.domain.usecases
 
 import com.openclassrooms.realestatemanagerv2.domain.model.Agent
 import com.openclassrooms.realestatemanagerv2.domain.repositories.AgentRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -27,9 +29,9 @@ class GetAllAgentsUseCaseTest {
 
     @Test
     fun invoke_returnsAgentsFromRepository() = runTest {
-        whenever(agentRepository.getAllAgents()).thenReturn(fakeAgents)
+        whenever(agentRepository.getAllAgents()).thenReturn(flowOf(fakeAgents))
 
-        val result = useCase()
+        val result = useCase().first()
 
         assertEquals(fakeAgents, result)
     }

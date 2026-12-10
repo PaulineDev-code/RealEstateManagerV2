@@ -22,6 +22,9 @@ import com.openclassrooms.realestatemanagerv2.utils.validatePositiveNumber
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -62,17 +65,17 @@ class AddPropertyViewModel @Inject constructor
 
     init {
         viewModelScope.launch {
-            try {
-                val agents = getAllAgentsUseCase()
-                Log.d("AddViewModel", "Collected agents: $agents")
-                updateState {
-                    copy(agentList = agents)
+            flow { emitAll(getAllAgentsUseCase()) }
+                .catch { exception ->
+                    Log.e("ViewModel", "Error collecting agents", exception)
+                    handleError(exception)
                 }
-
-            } catch (exception: Exception) {
-                Log.e("ViewModel", "Error collecting agents", exception)
-                handleError(exception)
-            }
+                .collect { agents ->
+                    Log.d("AddViewModel", "Collected ${agents.size} agents")
+                    updateState {
+                        copy(agentList = agents)
+                    }
+                }
         }
     }
 
@@ -123,7 +126,7 @@ class AddPropertyViewModel @Inject constructor
         }
     }
 
-    private fun handleError(exception: Exception) {
+    private fun handleError(exception: Throwable) {
         _uiState.value = PropertyFormUiState.Error(
             exception.message ?: "An unexpected error occurred"
         )

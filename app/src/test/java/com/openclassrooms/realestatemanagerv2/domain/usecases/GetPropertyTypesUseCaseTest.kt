@@ -1,6 +1,8 @@
 package com.openclassrooms.realestatemanagerv2.domain.usecases
 
 import com.openclassrooms.realestatemanagerv2.domain.repositories.PropertyRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -22,9 +24,9 @@ class GetPropertyTypesUseCaseTest {
     @Test
     fun invoke_returnsTypesFromRepository() = runTest {
         val types = listOf("House", "Apartment", "Manor", "Penthouse")
-        whenever(propertyRepository.getPropertyTypes()).thenReturn(types)
+        whenever(propertyRepository.getPropertyTypes()).thenReturn(flowOf(types))
 
-        val result = useCase()
+        val result = useCase().first()
 
         assertEquals(types, result)
     }

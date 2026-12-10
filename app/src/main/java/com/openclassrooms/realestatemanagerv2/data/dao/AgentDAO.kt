@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.openclassrooms.realestatemanagerv2.data.entity.AgentEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AgentDAO{
@@ -16,7 +17,7 @@ interface AgentDAO{
     suspend fun updateAgent(agent: AgentEntity)
 
     @Query("SELECT * FROM agents")
-    suspend fun getAllAgents(): List<AgentEntity>
+    fun getAllAgents(): Flow<List<AgentEntity>>
 
     @Query("SELECT * FROM agents WHERE id = :agentId")
     suspend fun getAgentById(agentId: Long): AgentEntity?

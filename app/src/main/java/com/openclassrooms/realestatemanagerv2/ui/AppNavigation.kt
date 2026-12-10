@@ -30,6 +30,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.openclassrooms.realestatemanagerv2.ui.states.SavedPropertyChange
 import com.openclassrooms.realestatemanagerv2.viewmodels.EditPropertyViewModel
 import com.openclassrooms.realestatemanagerv2.viewmodels.PropertyDetailsViewModel
 import com.openclassrooms.realestatemanagerv2.viewmodels.PropertySharedViewModel
@@ -174,7 +175,7 @@ fun AppNavHost(
 
             LaunchedEffect(addedPropertyId) {
                 addedPropertyId?.let { propertyId ->
-                    sharedViewModel.updateAddedProperty(propertyId)
+                    sharedViewModel.onPropertySaved(propertyId, SavedPropertyChange.Added)
 
                     backStackEntry.savedStateHandle[ADDED_PROPERTY_ID] = null
                 }
@@ -182,7 +183,7 @@ fun AppNavHost(
 
             LaunchedEffect(editedPropertyId) {
                 editedPropertyId?.let { propertyId ->
-                    sharedViewModel.updateAddedProperty(propertyId)
+                    sharedViewModel.onPropertySaved(propertyId, SavedPropertyChange.Edited)
 
                     backStackEntry.savedStateHandle[EDITED_PROPERTY_ID] = null
                 }

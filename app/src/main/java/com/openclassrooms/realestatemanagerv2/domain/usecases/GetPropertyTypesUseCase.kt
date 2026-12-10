@@ -1,6 +1,7 @@
 package com.openclassrooms.realestatemanagerv2.domain.usecases
 
 import com.openclassrooms.realestatemanagerv2.domain.repositories.PropertyRepository
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 /** * Use case responsible for retrieving the list of all available property types.
@@ -12,11 +13,11 @@ import javax.inject.Inject
 interface GetPropertyTypesUseCase {
 
     /**
-     * Executes the retrieval process for the unique property types.
+     * Executes the observation of the unique property types.
      *
-     * @return A list of unique strings representing the property categories.
+     * @return A [Flow] emitting the list of unique strings representing the property categories.
      */
-    suspend operator fun invoke(): List<String>
+    operator fun invoke(): Flow<List<String>>
 }
 
 /**
@@ -31,6 +32,6 @@ class GetPropertyTypesUseCaseImpl @Inject constructor(
     private val propertyRepository: PropertyRepository
 ) : GetPropertyTypesUseCase {
 
-    override suspend operator fun invoke(): List<String> =
+    override operator fun invoke(): Flow<List<String>> =
         propertyRepository.getPropertyTypes()
 }

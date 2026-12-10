@@ -2,10 +2,11 @@ package com.openclassrooms.realestatemanagerv2.domain.usecases
 
 import com.openclassrooms.realestatemanagerv2.domain.model.Agent
 import com.openclassrooms.realestatemanagerv2.domain.repositories.AgentRepository
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 /**
- * Use case responsible for retrieving the complete list of real estate agents.
+ * Use case responsible for observing the complete list of real estate agents.
  *
  * This is primarily used to populate selection components (Spinners/Dropdowns)
  * in property creation, edition, and search filter screens.
@@ -13,11 +14,11 @@ import javax.inject.Inject
 interface GetAllAgentsUseCase {
 
     /**
-     * Executes the retrieval process for all registered agents.
+     * Executes the observation of all registered agents.
      *
-     * @return A list of [Agent] domain models.
+     * @return A [Flow] emitting the list of [Agent] domain models.
      */
-    suspend operator fun invoke(): List<Agent>
+    operator fun invoke(): Flow<List<Agent>>
 }
 
 /**
@@ -31,5 +32,5 @@ interface GetAllAgentsUseCase {
 class GetAllAgentsUseCaseImpl @Inject constructor(
     private val agentRepository: AgentRepository
 ) : GetAllAgentsUseCase {
-    override suspend operator fun invoke(): List<Agent> = agentRepository.getAllAgents()
+    override operator fun invoke(): Flow<List<Agent>> = agentRepository.getAllAgents()
 }
